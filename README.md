@@ -101,6 +101,9 @@ Supabase's SQL editor, as `postgres`:
 
 ```sql
 create role zetamac_app login password '<long random password>';
+-- Postgres 16+: postgres may only hand a schema to a role it can SET ROLE to.
+-- Keeping the membership also lets the SQL editor read the tables (moderation).
+grant zetamac_app to postgres;
 create schema zetamac authorization zetamac_app;
 -- No query from this app should run long; cap it so a slow one can't hold the shared pooler.
 alter role zetamac_app set statement_timeout = '5s';
