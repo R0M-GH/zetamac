@@ -10,7 +10,15 @@
 -- policies, and the Supabase API roles get nothing, so the REST/GraphQL APIs
 -- can't read a row even with a leaked anon key.
 
-create schema if not exists zetamac;
+-- Postgres checks CREATE on the database even with IF NOT EXISTS, and the
+-- hosted app role owns its schema but can't make schemas, so only create it
+-- when it's missing (scripts/migrate.mjs normally already has).
+do $$
+begin
+    if not exists (select 1 from pg_namespace where nspname = 'zetamac') then
+        create schema zetamac;
+    end if;
+end $$;
 
 create table zetamac.users (
     id          uuid primary key default gen_random_uuid(),
