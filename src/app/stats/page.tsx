@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import { ScoreChart } from '@/components/ScoreChart';
 import { UsernameForm } from '@/components/UsernameForm';
-import { OP_LABEL } from '@/lib/game/config';
+import { OP_LABEL, OP_SYMBOL } from '@/lib/game/config';
 import { playerStats } from '@/lib/game/stats';
 import { recentGames } from '@/lib/server/games';
 import { currentUser } from '@/lib/server/guard';
@@ -40,14 +40,15 @@ export default async function StatsPage() {
     if (!user.username) redirect('/welcome');
 
     const stats = playerStats(await recentGames(user.id, GAMES_READ));
+    const slowestAvg = Math.max(1, ...stats.byOp.map((o) => o.avgMs));
 
     return (
-        <div className="stack">
+        <div className="stack column">
             <section className="card">
                 <h1>Your stats</h1>
                 <div className="tiles">
-                    <Tile label="Best (ranked)" value={stats.best ?? '–'} />
-                    <Tile label="Average, last 10 ranked" value={stats.recentAverage ?? '–'} />
+                    <Tile label="Best ranked" value={stats.best ?? '–'} />
+                    <Tile label="Avg, last 10" value={stats.recentAverage ?? '–'} />
                     <Tile label="Ranked games" value={stats.rankedGames} />
                     <Tile label="All games" value={stats.games} />
                 </div>
@@ -61,16 +62,20 @@ export default async function StatsPage() {
             {stats.breakdownGames > 0 && (
                 <section className="card">
                     <h2>Where the time goes</h2>
-                    <p className="muted small">From your last {stats.breakdownGames === 1 ? 'game' : `${stats.breakdownGames} games`}, any settings.</p>
-                    <div className="results-grid">
+                    <p className="faint small" style={{ marginTop: '0.3rem' }}>
+                        From your last {stats.breakdownGames === 1 ? 'game' : `${stats.breakdownGames} games`}, any settings.
+                    </p>
+                    <div className="results-grid" style={{ marginTop: '1rem' }}>
                         <div>
                             <h3>Average time per problem</h3>
-                            <ul className="bars">
+                            <ul className="bars op-bars">
                                 {stats.byOp.map((o) => (
-                                    <li key={o.op}>
-                                        <span>{OP_LABEL[o.op]}</span>
+                                    <li key={o.op} title={`${OP_LABEL[o.op]}: ${o.count} solved`}>
+                                        <span className="op-symbol">{OP_SYMBOL[o.op]}</span>
+                                        <span className="meter">
+                                            <span style={{ width: `${(o.avgMs / slowestAvg) * 100}%` }} />
+                                        </span>
                                         <span className="num">{secs(o.avgMs)}</span>
-                                        <span className="muted num">×{o.count}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -83,7 +88,8 @@ export default async function StatsPage() {
                                         <span className="num">
                                             {s.text} = {s.answer}
                                         </span>
-                                        <span className="num">{secs(s.ms)}</span>
+                                        <span />
+                                        <span className="num faint">{secs(s.ms)}</span>
                                     </li>
                                 ))}
                             </ul>

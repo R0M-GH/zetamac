@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameConfig } from '@/lib/game/config';
 import { problemStream, type Problem } from '@/lib/game/problems';
 import { MIN_GAP_MS } from '@/lib/game/run';
+import { clock } from '@/lib/game/share';
 
 type Props = {
     seed: string;
@@ -18,6 +19,8 @@ type Props = {
 
 const TICK_MS = 100;
 const MAX_DIGITS = 7;
+/** The clock turns red for the last ten seconds. */
+const LOW_TIME_MS = 10_000;
 
 function useProblems(seed: string, config: GameConfig): (i: number) => Problem {
     const cache = useRef<{ next: () => Problem; list: Problem[] } | null>(null);
@@ -83,38 +86,47 @@ export function PlayScreen({ seed, config, durationMs, onFinish, onQuit }: Props
         if (e.key === 'Escape') onQuit();
     }
 
-    const seconds = Math.ceil(remainingMs / 1000);
+    const low = remainingMs <= LOW_TIME_MS;
     const progress = remainingMs / durationMs;
 
     return (
-        <section className="card play" aria-label="Game">
+        <section className="play" aria-label="Game">
             <div className="play-bar">
-                <span>
-                    Score <strong className="num">{index}</strong>
-                </span>
-                <span className={seconds <= 10 ? 'clock clock-low' : 'clock'} aria-live="off">
-                    <strong className="num">{seconds}</strong>s
-                </span>
+                <div className="play-stat">
+                    <span>Score</span>
+                    <strong key={index} className={index ? 'pop' : undefined}>
+                        {index}
+                    </strong>
+                </div>
+                <div className={low ? 'play-stat play-stat-right clock-low' : 'play-stat play-stat-right'} aria-live="off">
+                    <span>Time</span>
+                    <strong>{clock(remainingMs / 1000)}</strong>
+                </div>
             </div>
-            <div className="progress" aria-hidden>
+            <div className={low ? 'progress progress-low' : 'progress'} aria-hidden>
                 <div className="progress-fill" style={{ transform: `scaleX(${progress})` }} />
             </div>
-            <p className="problem num" aria-live="polite">
-                {problem.text} =
-            </p>
-            <input
-                ref={inputRef}
-                className="answer num"
-                value={value}
-                onChange={onChange}
-                onKeyDown={onKeyDown}
-                inputMode="numeric"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-label={`Answer to ${problem.text}`}
-            />
-            <p className="hint">Type the answer; it moves on by itself. Esc quits.</p>
+            <div className="stage">
+                <p key={index} className="problem" aria-live="polite">
+                    {problem.text} <span className="eq">=</span>
+                </p>
+                <input
+                    ref={inputRef}
+                    className="answer"
+                    value={value}
+                    onChange={onChange}
+                    onKeyDown={onKeyDown}
+                    onBlur={() => !doneRef.current && inputRef.current?.focus()}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-label={`Answer to ${problem.text}`}
+                />
+                <p className="hint">
+                    Answers go through on their own<span className="keys-only"> · <kbd>Esc</kbd> to quit</span>
+                </p>
+            </div>
         </section>
     );
 }

@@ -17,11 +17,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     const [rows, user] = await Promise.all([cachedLeaderboard(range), currentUser()]);
 
     return (
-        <section className="card">
+        <section className="card column">
             <div className="board-head">
                 <div>
                     <h1>Leaderboard</h1>
-                    <p className="muted small">Best score per player under the ranked settings: {RULES}. Updates within a minute.</p>
+                    <p className="muted small">Best ranked score per player · {RULES}</p>
                 </div>
                 <nav className="segs" aria-label="Time range">
                     <Link href="/leaderboard?range=week" className={range === 'week' ? 'seg seg-on' : 'seg'} aria-current={range === 'week' ? 'page' : undefined}>
@@ -33,14 +33,17 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 </nav>
             </div>
             {rows.length === 0 ? (
-                <p className="muted">
-                    No ranked games {range === 'week' ? 'this week' : 'yet'}. <Link href="/">Be the first.</Link>
-                </p>
+                <div className="empty">
+                    <p>No ranked games {range === 'week' ? 'this week' : 'yet'}.</p>
+                    <Link href="/" className="primary">
+                        Be the first
+                    </Link>
+                </div>
             ) : (
                 <table className="board">
                     <thead>
                         <tr>
-                            <th scope="col">#</th>
+                            <th scope="col">Rank</th>
                             <th scope="col">Player</th>
                             <th scope="col" className="right">
                                 Score
@@ -51,14 +54,22 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((r) => (
-                            <tr key={r.username} className={user?.username === r.username ? 'me' : undefined}>
-                                <td className="num">{r.rank}</td>
-                                <td>{r.username}</td>
-                                <td className="num right">{r.score}</td>
-                                <td className="right hide-narrow muted">{fmtDate(r.finishedAt)}</td>
-                            </tr>
-                        ))}
+                        {rows.map((r) => {
+                            const me = user?.username === r.username;
+                            return (
+                                <tr key={r.username} className={me ? 'me' : undefined}>
+                                    <td>
+                                        <span className={r.rank <= 3 ? `rank rank-${r.rank}` : 'rank'}>{r.rank}</span>
+                                    </td>
+                                    <td>
+                                        {r.username}
+                                        {me && <span className="chip chip-accent you">you</span>}
+                                    </td>
+                                    <td className="num right score-cell">{r.score}</td>
+                                    <td className="right hide-narrow faint small">{fmtDate(r.finishedAt)}</td>
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
             )}

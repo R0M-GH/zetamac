@@ -11,6 +11,7 @@ import { randomSeed } from '@/lib/game/rng';
 import { PlayScreen } from './PlayScreen';
 import { Results, type SaveState } from './Results';
 import { SetupPanel } from './SetupPanel';
+import { TopThisWeek, type TopRow } from './TopThisWeek';
 
 type Run = { seed: string; config: GameConfig; durationMs: number; gameId: string | null; key: number };
 type Phase = { kind: 'setup' } | { kind: 'playing'; run: Run } | { kind: 'done'; run: Run; times: number[]; save: SaveState };
@@ -18,9 +19,9 @@ type Phase = { kind: 'setup' } | { kind: 'playing'; run: Run } | { kind: 'done';
 type StartedGame = { id: string; seed: string; config: GameConfig; durationMs: number };
 type FinishedGame = { score: number; ranked: boolean; best: number; previousBest: number | null; rank: number | null };
 
-type Props = { signedIn: boolean; rankedBest: number | null };
+type Props = { signedIn: boolean; rankedBest: number | null; top: TopRow[] };
 
-export function Game({ signedIn, rankedBest }: Props) {
+export function Game({ signedIn, rankedBest, top }: Props) {
     const [config, setConfig] = useState<GameConfig>(DEFAULT_CONFIG);
     const [phase, setPhase] = useState<Phase>({ kind: 'setup' });
     const [starting, setStarting] = useState(false);
@@ -110,5 +111,10 @@ export function Game({ signedIn, rankedBest }: Props) {
         );
     }
 
-    return <SetupPanel config={config} onChange={changeConfig} onStart={start} busy={starting} error={error} signedIn={signedIn} best={best} />;
+    return (
+        <>
+            <SetupPanel config={config} onChange={changeConfig} onStart={start} busy={starting} error={error} signedIn={signedIn} best={best} />
+            <TopThisWeek rows={top} />
+        </>
+    );
 }

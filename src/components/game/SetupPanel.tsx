@@ -15,6 +15,7 @@ import {
     type Op,
     type Range
 } from '@/lib/game/config';
+import { clock } from '@/lib/game/share';
 
 type Props = {
     config: GameConfig;
@@ -26,15 +27,13 @@ type Props = {
     best: number | null;
 };
 
-const DURATION_LABEL: Record<number, string> = { 30: '30s', 60: '1 min', 120: '2 min', 300: '5 min' };
-
 /** A number box that keeps what you type and reports only whole numbers in range. */
 function NumberBox({ value, max, label, onCommit }: { value: number; max: number; label: string; onCommit: (n: number) => void }) {
     const [text, setText] = useState(String(value));
     useEffect(() => setText(String(value)), [value]);
     return (
         <input
-            className="range-input num"
+            className="range-input"
             inputMode="numeric"
             aria-label={label}
             value={text}
@@ -52,31 +51,53 @@ function NumberBox({ value, max, label, onCommit }: { value: number; max: number
 function RangeEditor({ range, max, label, onChange }: { range: Range; max: number; label: string; onChange: (r: Range) => void }) {
     return (
         <span className="range">
-            (<NumberBox value={range.min} max={max} label={`${label} from`} onCommit={(min) => onChange({ ...range, min })} />
-            <span className="muted">to</span>
-            <NumberBox value={range.max} max={max} label={`${label} to`} onCommit={(m) => onChange({ ...range, max: m })} />)
+            <NumberBox value={range.min} max={max} label={`${label} from`} onCommit={(min) => onChange({ ...range, min })} />
+            <span>–</span>
+            <NumberBox value={range.max} max={max} label={`${label} to`} onCommit={(m) => onChange({ ...range, max: m })} />
         </span>
     );
 }
 
-function opDetail(op: Op, config: GameConfig, set: (c: GameConfig) => void) {
-    if (op === 'sub') return <span className="muted">Addition problems in reverse</span>;
-    if (op === 'div') return <span className="muted">Multiplication problems in reverse</span>;
-    const key = op === 'add' ? 'add' : 'mul';
+function PairEditor({ op, config, onChange }: { op: 'add' | 'mul'; config: GameConfig; onChange: (c: GameConfig) => void }) {
     const max = op === 'add' ? MAX_ADD_OPERAND : MAX_MUL_OPERAND;
-    const pair = config[key];
+    const pair = config[op];
+    const off = op === 'add' ? !config.ops.includes('add') && !config.ops.includes('sub') : !config.ops.includes('mul') && !config.ops.includes('div');
     return (
-        <span className="range-pair">
-            <RangeEditor range={pair.a} max={max} label={`${OP_LABEL[op]} first number`} onChange={(a) => set({ ...config, [key]: { ...pair, a } })} />
-            <span className="op-symbol">{OP_SYMBOL[op]}</span>
-            <RangeEditor range={pair.b} max={max} label={`${OP_LABEL[op]} second number`} onChange={(b) => set({ ...config, [key]: { ...pair, b } })} />
-        </span>
+        <div className="range-row" data-off={off}>
+            <span className="muted">{op === 'add' ? 'Addition' : 'Multiplication'}</span>
+            <span className="range-pair">
+                <RangeEditor range={pair.a} max={max} label={`${OP_LABEL[op]} first number`} onChange={(a) => onChange({ ...config, [op]: { ...pair, a } })} />
+                <span className="op-symbol">{OP_SYMBOL[op]}</span>
+                <RangeEditor range={pair.b} max={max} label={`${OP_LABEL[op]} second number`} onChange={(b) => onChange({ ...config, [op]: { ...pair, b } })} />
+            </span>
+        </div>
+    );
+}
+
+function Chevron() {
+    return (
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
     );
 }
 
 export function SetupPanel({ config, onChange, onStart, busy, error, signedIn, best }: Props) {
     const valid = configSchema.safeParse(config).success;
     const ranked = isRanked(config);
+    const [rangesOpen, setRangesOpen] = useState(false);
+
+    // Enter starts the game from anywhere on the page that isn't a control.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (e.key !== 'Enter' || (target && target !== document.body)) return;
+            e.preventDefault();
+            if (valid && !busy) onStart();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [valid, busy, onStart]);
 
     function toggle(op: Op) {
         const ops = config.ops.includes(op) ? config.ops.filter((o) => o !== op) : OPS.filter((o) => o === op || config.ops.includes(o));
@@ -85,75 +106,101 @@ export function SetupPanel({ config, onChange, onStart, busy, error, signedIn, b
 
     return (
         <form
-            className="card setup"
+            className="setup column"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid && !busy) onStart();
             }}
         >
-            <div className="setup-head">
-                <div>
-                    <h1>Arithmetic sprint</h1>
-                    <p className="muted">Solve as many as you can before the clock runs out.</p>
+            <div className="hero">
+                <div className="row">
+                    {ranked ? (
+                        <span className="chip chip-ranked chip-dot">Ranked</span>
+                    ) : (
+                        <>
+                            <span className="chip">Practice · not ranked</span>
+                            <button type="button" className="link-button" onClick={() => onChange(DEFAULT_CONFIG)}>
+                                Use ranked settings
+                            </button>
+                        </>
+                    )}
+                    {best !== null && <span className="chip chip-best">Best {best}</span>}
                 </div>
-                {best !== null && (
-                    <div className="best">
-                        <span className="muted">Your best</span>
-                        <strong className="num">{best}</strong>
+                <h1>How fast is your mental math?</h1>
+                <p>
+                    Solve as many problems as you can in {clock(config.durationSec)}. Each answer goes through the moment it&apos;s right, no Enter
+                    needed.
+                </p>
+            </div>
+
+            <div>
+                <div className="toolbar">
+                    <div className="toolbar-group" role="group" aria-label="Operations">
+                        {OPS.map((op) => (
+                            <button
+                                key={op}
+                                type="button"
+                                className="tog tog-op"
+                                aria-pressed={config.ops.includes(op)}
+                                aria-label={OP_LABEL[op]}
+                                title={OP_LABEL[op]}
+                                onClick={() => toggle(op)}
+                            >
+                                {OP_SYMBOL[op]}
+                            </button>
+                        ))}
                     </div>
+                    <span className="toolbar-sep" aria-hidden />
+                    <div className="toolbar-group" role="radiogroup" aria-label="Duration">
+                        {DURATIONS.map((d) => (
+                            <button
+                                key={d}
+                                type="button"
+                                role="radio"
+                                aria-checked={config.durationSec === d}
+                                className="tog"
+                                onClick={() => onChange({ ...config, durationSec: d })}
+                            >
+                                {clock(d)}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        className="tog tog-text toolbar-end"
+                        aria-expanded={rangesOpen}
+                        aria-controls="ranges"
+                        onClick={() => setRangesOpen((o) => !o)}
+                    >
+                        Numbers <Chevron />
+                    </button>
+                </div>
+            </div>
+
+            {rangesOpen && (
+                <div className="ranges" id="ranges">
+                    <PairEditor op="add" config={config} onChange={onChange} />
+                    <PairEditor op="mul" config={config} onChange={onChange} />
+                    <p className="faint small">Subtraction and division use the same numbers, run backwards.</p>
+                </div>
+            )}
+
+            <div className="start">
+                <button type="submit" className="primary button-lg button-block" disabled={!valid || busy}>
+                    {busy ? 'Starting…' : 'Start'} {!busy && <kbd>Enter</kbd>}
+                </button>
+                {!valid && <p className="error">Pick at least one operation, and keep each range low to high.</p>}
+                {error && (
+                    <p className="error" role="alert">
+                        {error}
+                    </p>
+                )}
+                {!signedIn && (
+                    <p className="guest-note">
+                        Playing as a guest. <a href="/api/auth/google">Sign in with Google</a> to save scores and join the leaderboard.
+                    </p>
                 )}
             </div>
-
-            <fieldset className="ops">
-                <legend className="sr-only">Operations</legend>
-                {OPS.map((op) => (
-                    <label key={op} className={config.ops.includes(op) ? 'op-row op-on' : 'op-row'}>
-                        <input type="checkbox" checked={config.ops.includes(op)} onChange={() => toggle(op)} />
-                        <span className="op-name">{OP_LABEL[op]}</span>
-                        <span className="op-detail">{opDetail(op, config, onChange)}</span>
-                    </label>
-                ))}
-            </fieldset>
-
-            <div className="durations" role="radiogroup" aria-label="Duration">
-                {DURATIONS.map((d) => (
-                    <button
-                        key={d}
-                        type="button"
-                        role="radio"
-                        aria-checked={config.durationSec === d}
-                        className={config.durationSec === d ? 'seg seg-on' : 'seg'}
-                        onClick={() => onChange({ ...config, durationSec: d })}
-                    >
-                        {DURATION_LABEL[d]}
-                    </button>
-                ))}
-            </div>
-
-            <div className="setup-foot">
-                <p className={ranked ? 'badge badge-ranked' : 'badge'}>
-                    {ranked ? 'Ranked settings' : 'Practice settings: not on the leaderboard'}
-                    {!ranked && (
-                        <button type="button" className="link-button" onClick={() => onChange(DEFAULT_CONFIG)}>
-                            Use ranked settings
-                        </button>
-                    )}
-                </p>
-                <button type="submit" className="primary" disabled={!valid || busy}>
-                    {busy ? 'Starting…' : 'Start'}
-                </button>
-            </div>
-            {!valid && <p className="error">Pick at least one operation, and keep each range low to high.</p>}
-            {error && (
-                <p className="error" role="alert">
-                    {error}
-                </p>
-            )}
-            {!signedIn && (
-                <p className="guest-note">
-                    Playing as a guest. <a href="/api/auth/google">Sign in with Google</a> to save your scores, see your stats and join the leaderboard.
-                </p>
-            )}
         </form>
     );
 }
