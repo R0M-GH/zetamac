@@ -741,3 +741,23 @@ kbd {
         transition: none !important;
     }
 }
+
+/* Privacy page */
+.policy h2 {
+    margin-top: 1.5rem;
+}
+.policy ul {
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.35rem;
+}
+.policy li,
+.policy p {
+    line-height: 1.6;
+}
+.policy code {
+    font-size: 0.875em;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+}

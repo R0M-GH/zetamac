@@ -50,7 +50,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <span>
                         Built by <a href="https://rohanmalla.com">Rohan Malla</a>
                     </span>
-                    <span className="muted">If you sign in, we keep only your Google account ID, your username and your games.</span>
+                    <span className="muted">
+                        If you sign in, we keep only your Google account ID, your username and your games.{' '}
+                        <Link href="/privacy">Privacy</Link>
+                    </span>
                 </footer>
             </body>
         </html>
